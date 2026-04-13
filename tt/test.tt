@@ -1,0 +1,31 @@
+#!/usr/bin/env perl
+use v5.36;
+use strict;
+use warnings;
+use Test::More;
+use JSON::XS qw(encode_json decode_json);
+use LWP::UserAgent;
+
+my $ua = LWP::UserAgent->new;
+my $url = 'http://localhost:3000/jsonrpc';
+
+sub call {
+    my ($method, $params) = @_;
+    my $response = $ua->post($url, 
+        Content => encode_json({
+            jsonrpc => '2.0',
+            method => $method,
+            params => $params,
+            id => time(),
+        }),
+        'Content-Type' => 'application/json'
+    );
+    return decode_json($response->decoded_content);
+}
+
+[% FOREACH method IN methods -%]
+my $result_[% method.name %] = call('[% method.name %]', []);
+ok($result_[% method.name %], "[% method.name %] test passed");
+[% END -%]
+
+done_testing();

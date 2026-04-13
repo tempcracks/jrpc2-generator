@@ -1,0 +1,60 @@
+package [% spec.service_name %]::Server;
+use Modern::Perl::Prelude qw( -class -always_true);
+
+class [% spec.service_name %]::Server {
+
+    use Mojolicious::Lite;
+    use JSON::XS qw(encode_json decode_json);
+    field \$port :param = 3000;
+    field \$app;
+    
+    ADJUST {
+        \$app = Mojolicious::Lite->new;
+        \$self->_setup_routes();
+    }
+    
+    method _setup_routes() {
+        \$app->post('/jsonrpc' => sub {
+            my \$c = shift;
+            my \$req = decode_json(\$c->req->body);
+            
+            my \$result = \$self->_dispatch(\$req->{method}, \$req->{params});
+            
+            my \$response = {
+                jsonrpc => '2.0',
+                id => \$req->{id},
+                result => \$result,
+            };
+            
+            \$c->render(json => \$response);
+        });
+        
+        \$app->get('/health' => sub { shift->render(text => 'OK') });
+    }
+    
+    method _dispatch(\$method, \$params) {
+        given (\$method) {
+[% FOREACH method IN methods -%]
+            when ('[% method.name %]') {
+                return \$self->[% method.name %](@\$params);
+            }
+[% END -%]
+            default {
+                die "Method not found: \$method";
+            }
+        }
+    }
+    
+[% FOREACH method IN methods -%]
+    method [% method.name %]([% FOREACH param IN method.params %]$[% param.name %][% ',' UNLESS loop.last %][% END %]) {
+        # TODO: Implement [% method.name %] logic
+        die "Method [% method.name %] not implemented";
+    }
+    
+[% END -%]
+    
+    method start() {
+        \$app->start('daemon', '-l', "http://*:$port");
+    }
+}
+

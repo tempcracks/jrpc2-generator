@@ -1,0 +1,45 @@
+{
+    "service_name": "Calculator",
+    "version": "1.0.0",
+    "methods": {
+        "add": {
+            "description": "Сложение двух чисел",
+            "params": [
+                {"name": "a", "type": "number", "required": true, "description": "Первое число"},
+                {"name": "b", "type": "number", "required": true, "description": "Второе число"}
+            ],
+            "returns": "number"
+        },
+        "subtract": {
+            "description": "Вычитание двух чисел",
+            "params": [
+                {"name": "a", "type": "number", "required": true},
+                {"name": "b", "type": "number", "required": true}
+            ],
+            "returns": "number"
+        },
+        "multiply": {
+            "description": "Умножение двух чисел",
+            "params": [
+                {"name": "a", "type": "number", "required": true},
+                {"name": "b", "type": "number", "required": true}
+            ],
+            "returns": "number"
+        },
+        "divide": {
+            "description": "Деление двух чисел",
+            "params": [
+                {"name": "a", "type": "number", "required": true},
+                {"name": "b", "type": "number", "required": true}
+            ],
+            "returns": "number"
+        },
+        "get_user": {
+            "description": "Получение информации о пользователе",
+            "params": [
+                {"name": "user_id", "type": "integer", "required": true, "description": "ID пользователя"}
+            ],
+            "returns": "object"
+        }
+    }
+}

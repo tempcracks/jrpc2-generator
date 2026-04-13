@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[% spec.service_name %] - JSON-RPC UI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .methods-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .method-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .method-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .method-name {
+            color: #667eea;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .method-description {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        
+        .param {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .param-label {
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 5px;
+            display: block;
+        }
+        
+        .param-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+        
+        .param-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .execute-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 15px;
+            transition: opacity 0.3s;
+        }
+        
+        .execute-btn:hover {
+            opacity: 0.9;
+        }
+        
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .result.show {
+            display: block;
+        }
+        
+        .result pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .result.success {
+            border-left: 4px solid #28a745;
+        }
+        
+        .result.error {
+            border-left: 4px solid #dc3545;
+        }
+        
+        .server-status {
+            background: #28a745;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: inline-block;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>[% spec.service_name %] API</h1>
+            <p>JSON-RPC 2.0 Interactive Interface</p>
+            <div class="server-status" id="serverStatus">Проверка сервера...</div>
+        </div>
+        
+        <div class="methods-grid" id="methodsGrid"></div>
+    </div>
+    
+    <script>
+        const API_URL = '/jsonrpc';
+        const SPEC = [% spec_json %];
+        
+        class JRPCUI {
+            constructor() {
+		
+                this.methods = SPEC.methods;
+                this.init();
+		console.log(SPEC.methods);
+            }
+            
+            init() {
+                this.checkServer();
+                this.renderMethods();
+            }
+            
+            async checkServer() {
+                const statusEl = document.getElementById('serverStatus');
+                try {
+                    const response = await fetch('/health');
+                    if (response.ok) {
+                        statusEl.textContent = '✓ Сервер активен';
+                        statusEl.style.background = '#28a745';
+                    } else {
+                        throw new Error('Server not responding');
+                    }
+                } catch (error) {
+                    statusEl.textContent = '✗ Сервер недоступен';
+                    statusEl.style.background = '#dc3545';
+                }
+            }
+            
+            renderMethods() {
+                const grid = document.getElementById('methodsGrid');
+                grid.innerHTML = '';
+                
+                for (const [name, method] of Object.entries(this.methods)) {
+                    const card = this.createMethodCard(name, method);
+                    grid.appendChild(card);
+                }
+            }
+            
+            createMethodCard(name, method) {
+                const card = document.createElement('div');
+                card.className = 'method-card';
+                
+                card.innerHTML = `
+                    <div class="method-name">\${name}</div>
+                    <div class="method-description">\${method.description || 'Нет описания'}</div>
+                    <div class="params-container"></div>
+                    <button class="execute-btn" data-method="\${name}">Выполнить</button>
+                    <div class="result" data-result="\${name}"></div>
+                `;
+                
+                const paramsContainer = card.querySelector('.params-container');
+                if (method.params && method.params.length > 0) {
+                    method.params.forEach(param => {
+                        const paramDiv = document.createElement('div');
+                        paramDiv.className = 'param';
+                        paramDiv.innerHTML = `
+                            <label class="param-label">\${param.name} (\${param.type || 'any'})\${param.required ? ' *' : ''}</label>
+                            <input type="text" class="param-input" data-param="\${param.name}" placeholder="\${param.description || ''}">
+                        `;
+                        paramsContainer.appendChild(paramDiv);
+                    });
+                } else {
+                    paramsContainer.innerHTML = '<div class="param"><em>Нет параметров</em></div>';
+                }
+                
+                const btn = card.querySelector('.execute-btn');
+                btn.addEventListener('click', () => this.executeMethod(name, card));
+                
+                return card;
+            }
+            
+            async executeMethod(methodName, card) {
+                const btn = card.querySelector('.execute-btn');
+                const resultDiv = card.querySelector('.result');
+                
+                // Собираем параметры
+                const params = [];
+                const inputs = card.querySelectorAll('.param-input');
+                inputs.forEach(input => {
+                    if (input.value) {
+                        try {
+                            // Пытаемся парсить JSON
+                            params.push(JSON.parse(input.value));
+                        } catch {
+                            params.push(input.value);
+                        }
+                    }
+                });
+                
+                // Показываем загрузку
+                const originalText = btn.textContent;
+                btn.textContent = 'Выполняется...';
+                const loader = document.createElement('span');
+                loader.className = 'loading';
+                btn.appendChild(loader);
+                btn.disabled = true;
+                
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            jsonrpc: '2.0',
+                            method: methodName,
+                            params: params,
+                            id: Date.now()
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                        this.showResult(resultDiv, data.error, true);
+                    } else {
+                        this.showResult(resultDiv, data.result, false);
+                    }
+                } catch (error) {
+                    this.showResult(resultDiv, error.message, true);
+                } finally {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }
+            }
+            
+            showResult(container, data, isError) {
+                container.className = `result show \${isError ? 'error' : 'success'}`;
+                container.innerHTML = `
+                    <strong>\${isError ? '❌ Ошибка:' : '✅ Результат:'}</strong>
+                    <pre>\${JSON.stringify(data, null, 2)}</pre>
+                `;
+            }
+        }
+        
+        // Инициализация UI
+        const ui = new JRPCUI();
+    </script>
+</body>
+</html>

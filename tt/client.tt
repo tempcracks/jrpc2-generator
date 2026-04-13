@@ -1,0 +1,42 @@
+package [% spec.service_name %]::Client;
+use Modern::Perl::Prelude qw( -class -always_true);
+
+class [% spec.service_name %]::Client {
+	use JSON::XS qw(encode_json decode_json);
+	use LWP::UserAgent;
+	use URI;
+
+	field \$url :param;
+	field \$ua = LWP::UserAgent->new;
+
+	ADJUST {
+		\$ua->default_header('Content-Type' => 'application/json');
+	}
+
+	method call(\$method, \$params = []) {
+		my \$request = {
+			jsonrpc => '2.0',
+			method  => \$method,
+			params  => \$params,
+			id 	=> time() . int(rand(10000)),
+		};
+		my \$response = \$ua->post($url,
+			Content => encode_json(\$request),
+			'Content-Type' => 'application/json'
+		);
+
+		die "http error: " . \$response->status_line unless \$response->is_success;
+
+		my \$data = decode_json($response->decoded_content);
+		die "JSON-RPC Error: \$data->{error}{message}" if \$data->{error};
+
+		return \$data->{result};
+	}
+
+[% FOREACH method IN methods -%]
+	method [% method.name %]([% FOREACH param IN method.params %]\$[% param.name %][% ',' UNLESS loop.last %][% END %], {
+		my \$params = [[% FOREACH param IN method.params %]\$[% param.name %][% ',' UNLESS loop.last %][% END %]];
+		return \$self->call('[% method.name %]', \$params);
+	}
+[% END -%]
+}

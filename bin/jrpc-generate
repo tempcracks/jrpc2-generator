@@ -1,0 +1,53 @@
+#!/usr/bin/env perl
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Data::Dumper;
+
+use JRPC::Generator;
+use JSON::XS qw(encode_json decode_json);
+use File::Slurp qw(read_file);
+
+die "Usage: jrpc-generate <api_spec.json> [output_dir]" unless @ARGV;
+
+my $spec_file = $ARGV[0];
+my $output_dir = $ARGV[1] // './demo';
+
+unless (-f $spec_file){
+	die "Error: Spec file '$spec_file' not found!\n";
+}
+
+unless (-r $spec_file){
+	die "Error: Cannot read spec file '$spec_file'!\n";
+}
+
+$spec_json= read_file($spec_file);
+unless ($spec_json && length($spec_json) > 0) {
+	die "error: Spec file '$spec_file' is empty!\n"
+}
+my $spec = decode_json($spec_json);
+eval{
+my $generator = JRPC::Generator->new(
+    spec => $spec,
+    output_dir => $output_dir,
+    template_dir => "$FindBin::Bin/../tt",
+);
+$generator->generate_all();
+};
+if ($@){
+	die "error: $@\n";
+}
+
+unless ($spec->{methods}) {
+	die "error missing 'methods' in api spec\n";
+}
+unless (-d $output_dir){
+	mkdir $output_dir or die "cannot create directory '$output_dir': $!\n";
+}
+print "✅ Generated successfully in $output_dir\n";
+print "📁 Client: $output_dir/Client.pm\n";
+print "📁 Server: $output_dir/Server.pm\n";
+print "📁 Tests: $output_dir/test_client.t\n";
+print "📁 Web UI: $output_dir/ui.html\n";
+print "📁 Demo Server: $output_dir/demo_server.pl\n";
+print "\n🚀 To run demo: perl $output_dir/demo_server.pl\n";
+print "🌐 Open browser: http://localhost:3000\n";

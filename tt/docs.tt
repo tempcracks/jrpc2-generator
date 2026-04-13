@@ -1,0 +1,28 @@
+# [% spec.service_name %] API Documentation
+
+## Version: [% spec.version %]
+
+## Methods
+
+[% FOREACH method IN methods %]
+### [% method.name %]
+
+**Description:** [% method.description %]
+
+**Parameters:**
+[% FOREACH param IN method.params %]
+- `[% param.name %]` ([% param.type %]) [% param.description %] [% IF param.required %]*(required)*[% END %]
+[% END %]
+
+**Returns:** `[% method.returns %]`
+
+**Example:**
+```json
+{
+    "jsonrpc": "2.0",
+    "method": "[% method.name %]",
+    "params": [[% FOREACH param IN method.params %]"[% param.name %]_example"[% ',' UNLESS loop.last %][% END %]],
+    "id": 1
+}
+```
+[% END %]

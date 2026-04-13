@@ -1,0 +1,77 @@
+#!/usr/bin/env perl
+use Modern::Perl::Prelude qw( -class -always_true);
+use Mojolicious::Lite;
+use JSON::XS qw(encode_json decode_json);
+use feature 'switch';
+
+# Реализация методов API
+[% FOREACH method IN methods -%]
+helper '[% method.name %]' => sub {
+    my (\$c, [% FOREACH param IN method.params %]\$[% param.name %][% ',' UNLESS loop.last %][% END %]) =  @_;
+        # Demo implementation for [% method.name %]
+        warn "Calling [% method.name %] with params: [% FOREACH param IN method.params %]\$[% param.name %] [% END %]";
+        
+        # Пример реализации для демо
+        [% IF method.name == 'add' -%]
+        return \$a + \$b;
+        [% ELSIF method.name == 'subtract' -%]
+        return \$a - \$b;
+        [% ELSIF method.name == 'multiply' -%]
+        return \$a * \$b;
+        [% ELSIF method.name == 'divide' -%]
+        die "Division by zero" if \$b == 0;
+        return \$a / \$b;
+        [% ELSE -%]
+        return { message => "Method [% method.name %] called successfully", params => [[% FOREACH param IN method.params %]\$[% param.name %][% ',' UNLESS loop.last %][% END %]] };
+        [% END -%]
+};
+
+[% END -%]
+
+# JSON-RPC endpoint
+post '/jsonrpc' => sub {
+    my \$c = shift;
+    my \$req = decode_json(\$c->req->body);
+    
+    my \$method = \$req->{method};
+    my \$params = \$req->{params} // [];
+    
+    my \$result;
+    my \$error;
+    
+    eval {
+        given (\$method) {
+[% FOREACH method IN methods -%]
+            when ('[% method.name %]') {
+                \$result = \$c->[% method.name %](@\$params);
+            }
+[% END -%]
+            default {
+                die "Method '\$method' not found";
+            }
+        }
+    };
+    
+    if (\$@) {
+        \$error = { code => -32601, message => \$@ };
+    }
+    
+    my \$response = {
+        jsonrpc => '2.0',
+        id => \$req->{id},
+        (\$error ? (error => \$error) : (result => \$result)),
+    };
+    
+    \$c->render(json => \$response);
+};
+
+# Health check
+get '/health' => sub { shift->render(text => 'OK') };
+
+# Web UI
+get '/' => sub {
+    my \$c = shift;
+    \$c->render(template => 'ui');
+};
+
+app->start('daemon', '-l', 'http://*:3000');
